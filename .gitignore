@@ -1,0 +1,4 @@
+# Local simulator outputs
+*.vvp
+*.vcd
+*.fst

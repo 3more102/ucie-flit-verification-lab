@@ -1,0 +1,14 @@
+name: RTL simulation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  icarus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Icarus Verilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Run functional and mutation regressions
+        run: bash scripts/test.sh --mutation
