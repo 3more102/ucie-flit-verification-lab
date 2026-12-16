@@ -12,3 +12,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y iverilog
       - name: Run functional and mutation regressions
         run: bash scripts/test.sh --mutation
+  yosys:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Yosys
+        run: sudo apt-get update && sudo apt-get install -y yosys
+      - name: Verify bounded flit-link properties and negative controls
+        run: bash scripts/prove.sh

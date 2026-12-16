@@ -23,6 +23,12 @@ The simulator runs three deterministic seeds. The testbench tracks accepted flit
 
 The mutation run compiles a temporary variant that flips one payload bit, then requires the testbench to reject it with a payload mismatch. Seeing a simulator `FATAL` in the mutation run is expected; the script succeeds only if all baseline simulations pass and the mutation is caught.
 
+## Bounded exhaustive verification
+
+Install Yosys and run `bash scripts/prove.sh`. The SAT check starts in reset and checks eight time steps with arbitrary 64-bit data, source valid, receiver ready, and subsequent sampled resets in both directions. A reference scoreboard that does not trust DUT handshakes checks the first pending payload, accepted transfer order, no extra or dropped transfers within the bound, blocked-output stability, simultaneous drain/refill, and reset gating/flush. The checker also requires counterexamples for three temporary RTL mutations: payload corruption, blocking simultaneous drain/refill, and asserting valid in reset.
+
+This is a bounded RTL result, not an unbounded liveness proof. The clock is modeled in discrete steps; analog reset timing, metastability, and UCIe compliance are outside scope.
+
 ## Local reference results
 
 Icarus Verilog 12.0, 300 accepted and 300 delivered flits **per direction per seed**:
@@ -35,6 +41,6 @@ Icarus Verilog 12.0, 300 accepted and 300 delivered flits **per direction per se
 
 All seeds passed the reset checks. The bit-flip mutation was detected on the first delivered B→A flit. These are logic simulation results, not silicon measurements or proof of standards conformance.
 
-The workflow under `.github/workflows/` runs the same entry point on GitHub Actions. All files in this example were created with AI assistance.
+The workflow under `.github/workflows/` runs both entry points on GitHub Actions. All files in this example were created with AI assistance.
 
 Background on the actual interconnect standard is available from the [UCIe Consortium](https://www.uciexpress.org/).
