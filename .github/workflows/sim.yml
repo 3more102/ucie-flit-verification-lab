@@ -12,6 +12,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y iverilog
       - name: Run functional and mutation regressions
         run: bash scripts/test.sh --mutation
+      - name: Run QoS promotion replay and equality negative control
+        run: bash scripts/test_qos.sh
   yosys:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
