@@ -2,6 +2,7 @@
 `default_nettype none
 
 module flit_link_tb;
+    parameter REGISTER_READY = 1'b0;
     localparam integer WIDTH = 64;
     localparam integer TOTAL = 300;
     localparam integer A_TO_B = 0, B_TO_A = 1;
@@ -13,7 +14,11 @@ module flit_link_tb;
     reg [WIDTH-1:0] tx_data [0:1];
     wire [1:0] tx_ready, rx_valid;
     wire [WIDTH-1:0] rx_data [0:1];
-    flit_link #(.WIDTH(WIDTH)) dut (
+    flit_link #(.WIDTH(WIDTH)
+`ifndef BASELINE_REPRO
+        , .REGISTER_READY(REGISTER_READY)
+`endif
+    ) dut (
         .clk(clk), .rst_n(rst_n),
         .a_tx_valid(tx_valid[A_TO_B]), .a_tx_ready(tx_ready[A_TO_B]), .a_tx_data(tx_data[A_TO_B]),
         .b_rx_valid(rx_valid[A_TO_B]), .b_rx_ready(rx_ready[A_TO_B]), .b_rx_data(rx_data[A_TO_B]),
@@ -95,6 +100,21 @@ module flit_link_tb;
         rst_n = 1;
         tx_valid = '1; // Fill both directions without allowing either to drain.
         @(negedge clk);
+        if (REGISTER_READY) begin
+            if (rx_valid !== 2'b11 || tx_ready !== 2'b11)
+                $fatal(1, "Registered-ready link must offer a second slot");
+            tx_data[A_TO_B] = 64'hCDEF;
+            tx_data[B_TO_A] = 64'hFEDC;
+            @(negedge clk);
+            // Even with downstream ready high, a full link may not assert
+            // upstream ready before a clock edge frees an entry.
+            rx_ready = '1;
+            #1;
+            if (tx_ready !== 2'b00 || rx_valid !== 2'b11 ||
+                rx_data[A_TO_B] !== 64'hABCD || rx_data[B_TO_A] !== 64'hDCBA)
+                $fatal(1, "Full registered-ready link has a ready path or lost the head flit");
+            rx_ready = '0;
+        end
         tx_valid = '0;
         if (rx_valid !== 2'b11 || tx_ready !== 2'b00)
             $fatal(1, "Expected both slots to hold a pending flit");
@@ -152,8 +172,8 @@ module flit_link_tb;
                         $fatal(1, "Coverage hole lane=%0d", d);
                 end
                 if (both_directions == 0) $fatal(1, "No concurrent traffic");
-                $display("PASS seed=%0d flits=%0d/%0d stalls=%0d/%0d drain_refill=%0d/%0d concurrent=%0d reset_flush=both async_subcycle=pass",
-                    seed, received[0], received[1], stalls[0], stalls[1], refills[0], refills[1], both_directions);
+                $display("PASS registered_ready=%0d seed=%0d flits=%0d/%0d stalls=%0d/%0d drain_refill=%0d/%0d concurrent=%0d reset_flush=both async_subcycle=pass",
+                    REGISTER_READY, seed, received[0], received[1], stalls[0], stalls[1], refills[0], refills[1], both_directions);
                 $finish;
             end
         end

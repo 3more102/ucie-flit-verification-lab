@@ -11,6 +11,12 @@ A RX  <-- [B→A elastic slot] <-- B TX
 
 A flit transfers on a rising edge only when valid and ready are both high. A stalled output holds its flit stable. A full slot can be drained and refilled in one cycle. Reset discards pending data in both directions.
 
+### Optional registered-ready mode
+
+Set `REGISTER_READY=1` on `flit_link` to use a two-entry buffer in each direction. Upstream ready depends only on registered local occupancy and reset, not downstream ready. This breaks the combinational backward path while preserving one flit per cycle once traffic is flowing. If both entries are full, the first drain frees space on the clock edge; the next cycle is the first opportunity to accept another upstream flit. The default retains the original one-slot behavior and same-edge full drain/refill.
+
+The simulation runner exercises both modes with the same three seeds and checks that toggling downstream ready while the two slots are full cannot change upstream ready before a clock edge. The optional mutation runner restores that forbidden path to show the directed test detects it. The bounded SAT harness still verifies only the default mode. This demonstrates a logical ready-path change, not physical timing closure.
+
 ## Run locally
 
 Install Icarus Verilog (including `vvp`) and Bash. From the repository root:
