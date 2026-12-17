@@ -24,4 +24,16 @@ if [[ "${1:-}" == "--mutation" ]]; then
     fi
     grep -F 'Payload mismatch' "$build/mutation.log"
     printf 'PASS: scoreboard detected the synthetic payload mutation\n'
+
+    # A long reset still works in this mutant, but a short pulse must not.
+    sed 's/posedge clk or negedge rst_n/posedge clk/' rtl/flit_link.sv > "$build/sync_reset.sv"
+    grep -Fq 'always @(posedge clk) begin' "$build/sync_reset.sv"
+    compile "$build/sync_reset.sv"
+    if "${VVP:-vvp}" "$build/link.vvp" +seed=1 > "$build/sync_reset.log" 2>&1; then
+        printf 'FAIL: synchronous-reset mutation escaped the scoreboard\n' >&2
+        exit 1
+    fi
+    grep -F 'Subcycle reset must discard pending flits' "$build/sync_reset.log"
+    printf 'PASS: test detected synchronous-reset substitution\n'
+
 fi

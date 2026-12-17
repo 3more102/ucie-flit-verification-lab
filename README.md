@@ -44,3 +44,11 @@ All seeds passed the reset checks. The bit-flip mutation was detected on the fir
 The workflow under `.github/workflows/` runs both entry points on GitHub Actions. All files in this example were created with AI assistance.
 
 Background on the actual interconnect standard is available from the [UCIe Consortium](https://www.uciexpress.org/).
+
+
+The simulation also asserts and releases reset entirely between rising clock
+edges with both slots full. It checks that handshakes are inactive while reset
+is asserted and that queued flits do not reappear on release. A separate
+mutation removes asynchronous reset sensitivity; the script must reject it
+specifically at the short-pulse check. This is a digital simulation of reset
+semantics, not a hardware reset-pulse-width or CDC qualification.

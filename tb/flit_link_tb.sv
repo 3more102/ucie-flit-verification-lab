@@ -106,6 +106,32 @@ module flit_link_tb;
         #1;
         if (rx_valid !== 2'b00) $fatal(1, "Reset must discard pending flits");
 
+        // Refill, then pulse reset entirely between rising clock edges.
+        // The previous long reset cannot distinguish synchronous reset logic.
+        tx_valid = '1;
+        @(negedge clk);
+        tx_valid = '0;
+        if (rx_valid !== 2'b11)
+            $fatal(1, "Async reset test did not fill both slots");
+        #1 rst_n = 0;
+        #1;
+        if (rx_valid !== 2'b00 || tx_ready !== 2'b00)
+            $fatal(1, "Handshakes should gate during a subcycle reset");
+        #1 rst_n = 1;
+        #1;
+        if (rx_valid !== 2'b00 || tx_ready !== 2'b11)
+            $fatal(1, "Subcycle reset must discard pending flits");
+
+        // Reset occurred without a rising edge, so clear the testbench
+        // scoreboard independently before issuing the randomized workload.
+        sent[A_TO_B] = 0;
+        sent[B_TO_A] = 0;
+        received[A_TO_B] = 0;
+        received[B_TO_A] = 0;
+        accepted = 0;
+        stalled = 0;
+        both_directions = 0;
+
         for (cycle = 0; cycle < 5000; cycle = cycle + 1) begin
             @(negedge clk);
             for (d = 0; d < 2; d = d + 1) begin
@@ -126,7 +152,7 @@ module flit_link_tb;
                         $fatal(1, "Coverage hole lane=%0d", d);
                 end
                 if (both_directions == 0) $fatal(1, "No concurrent traffic");
-                $display("PASS seed=%0d flits=%0d/%0d stalls=%0d/%0d drain_refill=%0d/%0d concurrent=%0d reset_flush=both",
+                $display("PASS seed=%0d flits=%0d/%0d stalls=%0d/%0d drain_refill=%0d/%0d concurrent=%0d reset_flush=both async_subcycle=pass",
                     seed, received[0], received[1], stalls[0], stalls[1], refills[0], refills[1], both_directions);
                 $finish;
             end
