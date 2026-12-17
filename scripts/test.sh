@@ -5,12 +5,14 @@ build="$(mktemp -d)"
 trap 'rm -rf -- "$build"' EXIT
 
 compile() {
-    "${IVERILOG:-iverilog}" -g2012 -Wall -s flit_link_tb -o "$build/link.vvp" "$1" tb/flit_link_tb.sv
+    "${IVERILOG:-iverilog}" -g2012 -P "flit_link_tb.REGISTER_READY=${2:-0}" -Wall -s flit_link_tb -o "$build/link.vvp" "$1" tb/flit_link_tb.sv
 }
 
-compile rtl/flit_link.sv
-for seed in 1 27 2026; do
-    "${VVP:-vvp}" "$build/link.vvp" "+seed=$seed"
+for registered in 0 1; do
+    compile rtl/flit_link.sv "$registered"
+    for seed in 1 27 2026; do
+        "${VVP:-vvp}" "$build/link.vvp" "+seed=$seed"
+    done
 done
 
 if [[ "${1:-}" == "--mutation" ]]; then
@@ -35,5 +37,16 @@ if [[ "${1:-}" == "--mutation" ]]; then
     fi
     grep -F 'Subcycle reset must discard pending flits' "$build/sync_reset.log"
     printf 'PASS: test detected synchronous-reset substitution\n'
+
+    # Intentionally reintroduce a combinational downstream-to-upstream path.
+    sed 's/(occupancy != 2)/(occupancy != 2 || out_ready)/' rtl/flit_link.sv > "$build/ready_path.sv"
+    grep -Fq '(occupancy != 2 || out_ready)' "$build/ready_path.sv"
+    compile "$build/ready_path.sv" 1
+    if "${VVP:-vvp}" "$build/link.vvp" +seed=1 > "$build/ready_path.log" 2>&1; then
+        printf 'FAIL: combinational ready mutation escaped the directed test\n' >&2
+        exit 1
+    fi
+    grep -F 'Full registered-ready link has a ready path or lost the head flit' "$build/ready_path.log"
+    printf 'PASS: test detected the synthetic combinational ready path\n'
 
 fi
