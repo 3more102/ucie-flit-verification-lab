@@ -29,6 +29,33 @@ Install Yosys and run `bash scripts/prove.sh`. The SAT check starts in reset and
 
 This is a bounded RTL result, not an unbounded liveness proof. The clock is modeled in discrete steps; analog reset timing, metastability, and UCIe compliance are outside scope.
 
+## QoS timer replay
+
+`bash scripts/test_qos.sh` uses Icarus Verilog to check an independent
+one-entry teaching model. It drains a priming flit at resolution 30, waits
+eight empty cycles, and changes the resolution without resetting the core.
+A fresh Low flit remains stalled with intact payload until its priority
+promotes. The test checks a reset control, equal held/new count, and two
+resolution decreases. An equality-only mutation must fail exactly the two
+decrease cases; this test runs in CI without network downloads.
+
+The same fixture can be replayed against a caller-supplied copy of the
+public [Tenstorrent QoS buffer](https://github.com/tenstorrent/tt-oca-harness-aou/pull/216)
+using Verilator. For example, extract the reference revisions from your
+own checkout rather than adding external RTL to this repository:
+
+```sh
+git -C /path/to/tt-oca-harness-aou show \
+  e7237bce131fd5b3f3d9a023cd6d40c0f158c064:RTL/AOU_TX_QOS_BUFFER.sv > /tmp/qos_fixed.sv
+bash scripts/test_qos.sh --aou-rtl /tmp/qos_fixed.sv
+```
+
+For the pre-fix comparison use revision
+`2693218a4eaf8e5befd3179a436b08b425340ae3`. This is a **buffer-level**
+replay: drain and quiescence stand in for link transitions. It does not send
+deactivation/activation messages, program an APB register, run UVM, or
+claim UCIe protocol conformance.
+
 ## Local reference results
 
 Icarus Verilog 12.0, 300 accepted and 300 delivered flits **per direction per seed**:
