@@ -10,7 +10,13 @@ compile() {
 
 compile rtl/flit_link.sv
 for seed in 1 27 2026; do
-    "${VVP:-vvp}" "$build/link.vvp" "+seed=$seed"
+    "${VVP:-vvp}" "$build/link.vvp" "+seed=$seed" | tee "$build/seed.log"
+    # A successful simulator exit is not necessarily a completed scoreboard.
+    marker="PASS seed=$seed flits=300/300 stalls=[0-9]+/[0-9]+ drain_refill=[0-9]+/[0-9]+ concurrent=[0-9]+ reset_flush=both async_subcycle=pass"
+    if [[ "$(grep -Ecx "$marker" "$build/seed.log")" != 1 ]]; then
+        printf 'FAIL: Expected one complete scoreboard verdict for seed %s\n' "$seed" >&2
+        exit 1
+    fi
 done
 
 if [[ "${1:-}" == "--mutation" ]]; then

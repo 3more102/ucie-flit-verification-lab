@@ -12,6 +12,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y iverilog
       - name: Run functional and mutation regressions
         run: bash scripts/test.sh --mutation
+      - name: Check simulator verdict handling
+        run: bash scripts/test_runner_verdict.sh
   yosys:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
